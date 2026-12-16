@@ -191,6 +191,28 @@ public class ServerData {
 		}
 	}
 	
+	/**
+	 * Updates the row of the local node in the ack matrix with the current summary
+	 */
+	public synchronized void updateLocalAck(){
+		this.ack.update(this.id, this.summary);
+	}
+
+	/**
+	 * Updates the local state at the end of a successful TSAE session
+	 */
+	public synchronized void endTSAESession(List<Operation> operations, TimestampMatrix partnerAck){
+		for (Operation op : operations){
+			applyOperation(op);
+		}
+		updateLocalAck();
+		this.ack.updateMax(partnerAck);
+
+		if (SimulationData.getInstance().purge()){
+			this.log.purgeLog(this.ack);
+		}
+	}
+
 	private synchronized void purgeTombstones(){
 		if (ack == null){
 			return;
