@@ -151,46 +151,81 @@ public class ServerData {
 //		LSimLogger.log(Level.TRACE,"The recipe '"+recipeTitle+"' has been added");
 
 	}
+
+	// Check if a recipe has been deleted to avoid adding it again if it has been removed by another server
+	private boolean isDeleted(Recipe recipe) {
+		TimestampVector emptySummary = new TimestampVector(this.participants.getIds());
+
+		for (Operation op : this.log.listNewer(emptySummary)) {
+			if (op.getType() == OperationType.REMOVE && recipe.getTimestamp().equals(((RemoveOperation) op).getRecipeTimestamp())) {
+				return true;
+			}
+		}
+		return false;
+	}
 	
+	//create a remove operation and add it to the log, update the summary and remove the recipe from the recipes data structure
+
 	public synchronized void removeRecipe(String recipeTitle){
-		System.err.println("Error: removeRecipe method (recipesService.serverData) not yet implemented");
-	}
-
-	/*
-	 * Returns a clone of the summary timestamp vector or matrix to avoid concurrent modifications of the summary timestamp vector
-	 */
-	public synchronized TimestampVector getSummaryClone() {
-		return (this.summary != null) ? this.summary.clone() : null;
-	}
-
-	public synchronized TimestampMatrix getAckClone() {
-		return (this.ack != null) ? this.ack.clone() : null;
-	}
-
-	// checks if the operation has already been applied to the server data structures. If not, applies it.
-	public synchronized void applyOperation(Operation op) {
-		if (op == null || op.getTimestamp() == null) {
+		Recipe recipe = this.recipes.get(recipeTitle);
+		if (recipe == null) {
 			return;
 		}
-		Timestamp ts = op.getTimestamp();
-		if (this.summary != null) {
-			Timestamp last = this.summary.getLast(ts.getHostid());
-			if (last != null && ts.compare(last) <= 0) {
-				return;
-			}
-		}
 
-		if (this.log != null && this.log.add(op)) {
-			if (this.summary != null) {
-				this.summary.updateTimestamp(ts);
+		Timestamp removeTs = nextTimestamp();
+		Operation op = new RemoveOperation(recipeTitle, recipe.getTimestamp(), removeTs);
+
+		if (this.log.add(op)) {
+			this.summary.updateTimestamp(removeTs);
+			this.recipes.remove(recipeTitle);
+			this.tombstones.add(removeTs);
+		}
+	}
+
+	// applies a single remote operation to log, summary, recipes, and tombstones if new.
+	public synchronized void applyOperation(Operation op) {
+		Timestamp ts = op.getTimestamp();
+		Timestamp last = this.summary.getLast(ts.getHostid());
+
+		if ((last != null && ts.compare(last) <= 0) || !this.log.add(op)) {
+			return;
+		}
+		this.summary.updateTimestamp(ts);
+
+		if (op.getType() == OperationType.ADD) {
+			Recipe recipe = ((AddOperation) op).getRecipe();
+			if (!isDeleted(recipe)) {
+				this.recipes.add(recipe);
 			}
-			if (op.getType() == OperationType.ADD && op instanceof AddOperation) {
-				AddOperation addOp = (AddOperation) op;
-				this.recipes.add(addOp.getRecipe());
-			}
+		
+		} else if (op.getType() == OperationType.REMOVE) {
+			this.recipes.remove(((RemoveOperation) op).getRecipeTitle());
+			this.tombstones.add(ts);
 		}
 	}
 	
+	/**
+	 * Updates the row of the local node in the ack matrix with the current summary
+	 */
+	public synchronized void updateLocalAck(){
+		this.ack.update(this.id, this.summary);
+	}
+
+	/**
+	 * Updates the local state at the end of a successful TSAE session
+	 */
+	public synchronized void endTSAESession(List<Operation> operations, TimestampMatrix partnerAck){
+		for (Operation op : operations){
+			applyOperation(op);
+		}
+		updateLocalAck();
+		this.ack.updateMax(partnerAck);
+
+		if (SimulationData.getInstance().purge()){
+			this.log.purgeLog(this.ack);
+		}
+	}
+
 	private synchronized void purgeTombstones(){
 		if (ack == null){
 			return;

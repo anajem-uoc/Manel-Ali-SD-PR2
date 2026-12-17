@@ -84,8 +84,9 @@ public class TSAESessionPartnerSide extends Thread{
 				TimestampMatrix localAck;
 				synchronized (serverData){
 					operationsToSend = serverData.getLog().listNewer(originatorSummary);
-					localSummary = (serverData.getSummary() != null) ? serverData.getSummary().clone() : null;
-					localAck = (serverData.getAck() != null) ? serverData.getAck().clone() : null;
+					serverData.updateLocalAck();
+					localSummary = serverData.getSummary().clone();
+					localAck = serverData.getAck().clone();
 				}
 				
 	            // send operations
@@ -127,11 +128,8 @@ public class TSAESessionPartnerSide extends Thread{
 		            out.writeObject(msg);					
 					LSimLogger.log(Level.TRACE, "[TSAESessionPartnerSide] [session: "+current_session_number+"] sent message: "+ msg);
 
-					synchronized (serverData){
-						for (Operation op : operations){
-							serverData.applyOperation(op);
-						}
-					}
+					// update local state (operations, summary and ack) and purge the log
+					serverData.endTSAESession(operations, originatorRequest.getAck());
 				}
 				
 			}

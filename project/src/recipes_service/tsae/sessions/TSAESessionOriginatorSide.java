@@ -101,8 +101,9 @@ public class TSAESessionOriginatorSide extends TimerTask{
 			TimestampMatrix localAck;
 			//access to the local summary and ack must be synchronized
 			synchronized (serverData){
-				localSummary = (serverData.getSummary() != null) ? serverData.getSummary().clone() : null;
-				localAck = (serverData.getAck() != null) ? serverData.getAck().clone() : null;
+				serverData.updateLocalAck();
+				localSummary = serverData.getSummary().clone();
+				localAck = serverData.getAck().clone();
 			}
 
 			// 1. Send initial request with local summary and ack vectors
@@ -157,12 +158,8 @@ public class TSAESessionOriginatorSide extends TimerTask{
 				msg = (Message) in.readObject();
 				LSimLogger.log(Level.TRACE, "[TSAESessionOriginatorSide] [session: "+current_session_number+"] received message: "+msg);
 				if (msg.type() == MsgType.END_TSAE){
-					// update local state with the received operations
-					synchronized (serverData){
-						for (Operation op : operations){
-							serverData.applyOperation(op);
-						}
-					} 
+					// update local state and purge the log
+					serverData.endTSAESession(operations, partnerRequest.getAck());
 				}
 
 			}			

@@ -56,6 +56,12 @@ public class Log implements Serializable{
 	 */
 	private ConcurrentHashMap<String, List<Operation>> log= new ConcurrentHashMap<String, List<Operation>>();  
 
+	/**
+	 * Timestamp of the last operation inserted for each member of the group.
+	 * It is kept when operations are purged: otherwise, once all the operations of a host have been purged, its next operation could not be recognized as the consecutive one.
+	 */
+	private ConcurrentHashMap<String, Timestamp> lastInserted = new ConcurrentHashMap<String, Timestamp>();
+
 	public Log(List<String> participants){
 		// create an empty log
 		for (Iterator<String> it = participants.iterator(); it.hasNext(); ){
@@ -75,10 +81,11 @@ public class Log implements Serializable{
 	public synchronized boolean add(Operation op){
 		Timestamp ts = op.getTimestamp();
 		List<Operation> sublog = log.get(ts.getHostid());
-		Timestamp lastTs = sublog.isEmpty() ? null : sublog.get(sublog.size()-1).getTimestamp();
+		Timestamp lastTs = lastInserted.get(ts.getHostid());
 		long diff = ts.compare(lastTs);
 		if ((lastTs == null && diff == 0) || (lastTs != null && diff == 1)){
 			sublog.add(op);
+			lastInserted.put(ts.getHostid(), ts);
 			return true;
 		}
 		return false;
@@ -112,7 +119,20 @@ public class Log implements Serializable{
 	 * ackSummary. 
 	 * @param ack: ackSummary.
 	 */
-	public void purgeLog(TimestampMatrix ack){
+	public synchronized void purgeLog(TimestampMatrix ack){
+		// per cada host ultimna operacio que s'espera rebre
+		TimestampVector min = ack.minTimestampVector();
+
+		for (Map.Entry<String, List<Operation>> entry : log.entrySet()){
+			Timestamp lastAcked = min.getLast(entry.getKey());
+			if (lastAcked == null || lastAcked.isNullTimestamp()){
+				continue;
+			}
+			Iterator<Operation> it = entry.getValue().iterator();
+			while (it.hasNext() && it.next().getTimestamp().compare(lastAcked) <= 0){
+				it.remove();
+			}
+		}
 	}
 
 	/**
