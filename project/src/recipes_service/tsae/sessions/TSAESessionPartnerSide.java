@@ -67,8 +67,8 @@ public class TSAESessionPartnerSide extends Thread{
 			ObjectOutputStream_DS out = new ObjectOutputStream_DS(socket.getOutputStream());
 			ObjectInputStream_DS in = new ObjectInputStream_DS(socket.getInputStream());
 
+			// 1. Receive the originator's state
 			// receive request from originator and update local state
-			// receive originator's summary and ack
 			msg = (Message) in.readObject();
 			current_session_number = msg.getSessionNumber();
 			LSimLogger.log(Level.TRACE, "[TSAESessionPartnerSide] [session: "+current_session_number+"] TSAE session");
@@ -90,7 +90,7 @@ public class TSAESessionPartnerSide extends Thread{
 				}
 				
 	            // send operations
-					// ...
+					// 
 				for (Operation op : operationsToSend){
 					msg = new MessageOperation(op);
 					msg.setSessionNumber(current_session_number);
@@ -98,6 +98,7 @@ public class TSAESessionPartnerSide extends Thread{
 					LSimLogger.log(Level.TRACE, "[TSAESessionPartnerSide] [session: "+current_session_number+"] sent message: "+ msg);
 				}
 
+				// 2. Send local state back to the originator
 				// send to originator: local's summary and ack
 				/*TimestampVector localSummary = null;
 				TimestampMatrix localAck = null;*/
@@ -106,17 +107,19 @@ public class TSAESessionPartnerSide extends Thread{
 	 	        out.writeObject(msg);
 				LSimLogger.log(Level.TRACE, "[TSAESessionPartnerSide] [session: "+current_session_number+"] sent message: "+ msg);
 
+				// 3. Receive operations missing at local side
 	            // receive operations
 				List<Operation> operations = new Vector<Operation>();
 				msg = (Message) in.readObject();
 				LSimLogger.log(Level.TRACE, "[TSAESessionPartnerSide] [session: "+current_session_number+"] received message: "+ msg);
 				while (msg.type() == MsgType.OPERATION){
-					// ...
+					// Add the received operation to the list
 					operations.add(((MessageOperation)msg).getOperation());
 					msg = (Message) in.readObject();
 					LSimLogger.log(Level.TRACE, "[TSAESessionPartnerSide] [session: "+current_session_number+"] received message: "+ msg);
 				}
 				
+				// 4. Handle session termination
 				// receive message to inform about the ending of the TSAE session
 				if (msg.type() == MsgType.END_TSAE){
 					// send and "end of TSAE session" message
