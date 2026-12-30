@@ -148,7 +148,7 @@ public class ServerData {
 		this.log.add(op);
 		this.summary.updateTimestamp(timestamp);
 		this.recipes.add(rcpe);
-//		LSimLogger.log(Level.TRACE,"The recipe '"+recipeTitle+"' has been added");
+		LSimLogger.log(Level.TRACE,"The recipe '"+recipeTitle+"' has been added");
 
 	}
 

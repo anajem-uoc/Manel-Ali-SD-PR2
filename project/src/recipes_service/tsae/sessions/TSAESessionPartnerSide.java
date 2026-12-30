@@ -95,7 +95,7 @@ public class TSAESessionPartnerSide extends Thread{
 					msg = new MessageOperation(op);
 					msg.setSessionNumber(current_session_number);
 					out.writeObject(msg);
-					//LSimLogger.log(Level.TRACE, "[TSAESessionPartnerSide] [session: "+current_session_number+"] sent message: "+ msg);
+					LSimLogger.log(Level.TRACE, "[TSAESessionPartnerSide] [session: "+current_session_number+"] sent message: "+ msg);
 				}
 
 				// 2. Send local state back to the originator
@@ -116,7 +116,7 @@ public class TSAESessionPartnerSide extends Thread{
 					// Add the received operation to the list
 					operations.add(((MessageOperation)msg).getOperation());
 					msg = (Message) in.readObject();
-					//LSimLogger.log(Level.TRACE, "[TSAESessionPartnerSide] [session: "+current_session_number+"] received message: "+ msg);
+					LSimLogger.log(Level.TRACE, "[TSAESessionPartnerSide] [session: "+current_session_number+"] received message: "+ msg);
 				}
 				
 				// 4. Handle session termination

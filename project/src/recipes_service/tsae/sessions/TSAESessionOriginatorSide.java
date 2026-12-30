@@ -122,7 +122,7 @@ public class TSAESessionOriginatorSide extends TimerTask{
 				// Add the received operation to the list
 				operations.add(((MessageOperation)msg).getOperation());
 				msg = (Message) in.readObject();
-				//LSimLogger.log(Level.TRACE, "[TSAESessionOriginatorSide] [session: "+current_session_number+"] received message: "+msg);
+				LSimLogger.log(Level.TRACE, "[TSAESessionOriginatorSide] [session: "+current_session_number+"] received message: "+msg);
 			}
 
 			// 3. Complete the exchange
@@ -143,7 +143,7 @@ public class TSAESessionOriginatorSide extends TimerTask{
 					msg = new MessageOperation(op);
 					msg.setSessionNumber(current_session_number);
 		            out.writeObject(msg);					
-					//LSimLogger.log(Level.TRACE, "[TSAESessionOriginatorSide] [session: "+current_session_number+"] sent message: "+msg);
+					LSimLogger.log(Level.TRACE, "[TSAESessionOriginatorSide] [session: "+current_session_number+"] sent message: "+msg);
 				}
 
 				// Finalize session
